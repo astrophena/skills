@@ -1,24 +1,38 @@
 # Go documentation
 
+## Line breaks
+
+Use [semantic line breaks](https://sembr.org/) in new or revised documentation,
+including Go doc comments.
+Start each sentence on a new source line.
+Break long sentences at clause boundaries, aiming for about 80 columns.
+Keep links and inline code together, even when they exceed that width.
+Use source newlines without forcing a rendered line break.
+Preserve paragraph boundaries and rendered output.
+This keeps edits to a sentence from reflowing the rest of the paragraph.
+Apply this to prose you add or edit;
+leave unrelated paragraphs alone.
+Preserve these breaks when running formatters.
+
 ## Package comments
 
-Start with one simple, short sentence explaining the package's purpose:
+Start with a short sentence saying what the package does:
 
 ```go
 // Package request sends HTTP requests and decodes JSON responses.
 ```
 
-Usually, that sentence is enough. Add prose when readers need a concept to get
-started, such as a file format or a record/replay mode. Use doc.go for a
-substantial overview. Keep command documentation as compact help pages with
-invocations and essential setup. Prefix shell command examples in doc comments
-with `$`.
+Usually, that sentence is enough.
+Add explanations for concepts callers need, such as a file format or record/replay mode.
+Put longer overviews in `doc.go`.
+Document commands with invocations and required setup.
+Prefix shell command examples in doc comments with `$` and a space.
 
-Use concrete nouns and verbs. Describe what the package does without selling its
-simplicity, listing every feature, or narrating the implementation. Internal
-package comments should help maintainers.
+Describe behavior and limits.
+Leave implementation details out unless callers need them.
+Do not advertise simplicity or list every feature.
 
-Do not use "one" when "a" will do:
+Use "a" when "one" adds no information:
 
 ```go
 // framer reads and writes frames for a connection.
@@ -32,18 +46,18 @@ Not:
 
 ## Declaration comments
 
-Begin with the declaration's name and operation. Add the facts that change how
-callers use it: meaningful errors, ownership, cleanup, concurrency, or
-zero-value behavior. Include these where relevant, without treating them as a
-checklist.
+Begin with the declaration's name and what it does.
+Document errors, ownership, cleanup, concurrency, or zero-value behavior
+when callers need to know them.
 
-Keep defaults with their fields or constructors. Link to related contracts
-rather than repeating them in package, type, and method comments.
+Keep defaults with their fields or constructors.
+Link to related contracts instead of repeating them in package, type, and method comments.
 
 ```go
 // Make sends an HTTP request and returns its response.
-// Response may be [Bytes] for raw data, [IgnoreResponse] to discard the
-// body, or another type to decode from JSON.
+// Response may be [Bytes] for raw data,
+// [IgnoreResponse] to discard the body,
+// or another type to decode from JSON.
 //
 // An unexpected status returns an error wrapping [StatusError].
 // If a successful response exceeds [Params.MaxResponseBytes],
@@ -52,9 +66,9 @@ rather than repeating them in package, type, and method comments.
 
 ## Examples
 
-Show one useful task through the public API, with the inputs, call sequence, and
-result a caller needs. Attach the example to the API it teaches. A package does
-not need an example for every exported declaration.
+Show a task through the public API, with inputs, calls, and results.
+Attach the example to the API it teaches.
+A package does not need an example for every exported declaration.
 
 ```go
 func ExampleMake() {
@@ -70,24 +84,25 @@ func ExampleMake() {
 }
 ```
 
-This example compiles without running: it has no Output comment. Use this form
-for live services, terminal output, systemd, or files supplied by the caller.
-Use checked Output for small, deterministic examples. Keep mocks, fixtures, and
-output normalization when that setup is part of the lesson itself.
+This example compiles without running because it has no `Output` comment.
+Use this form for live services, terminal output, systemd, or files supplied by the caller.
+Use checked `Output` for small, deterministic examples.
+Add mocks, fixtures, or output normalization only when the example demonstrates that setup.
 
-Handle errors as callers would: return them from application callbacks and use
-ordinary reporting at the program boundary. Keep acquisition and cleanup paired;
-check cleanup errors when they affect the result.
+Handle errors as callers would:
+return them from application callbacks and report them at the program boundary.
+Keep acquisition and cleanup together.
+Check cleanup errors when they affect the result.
 
-For a complete application, put one Example function and its supporting
-declarations in a file without Test, Fuzz, or Benchmark functions. Go
-documentation then displays the whole file. Other examples can share a file when
-each is self-contained.
+For a complete application, put exactly one `Example` function and its supporting declarations
+in a file without `Test`, `Fuzz`, or `Benchmark` functions.
+Go documentation then displays the whole file.
+Other examples can share a file when each can be read on its own.
 
-For APIs requiring *testing.T, show a short ordinary Test recipe in the
-documentation. It can refer to an existing application or operation when that
-context is stated. Keep the recipe focused on using the helper.
+For APIs requiring `*testing.T`, show a short `Test` recipe in the documentation.
+It can refer to an existing application or operation if that context is stated.
+Keep the recipe focused on using the helper.
 
-Review rendered documentation as well as source: check links, visible helper
-declarations, readable output, and introductions whose examples were removed.
-Run go test to compile all Example functions and execute those with Output.
+Check rendered documentation for broken links, missing helper declarations,
+unreadable output, and text referring to removed examples.
+Run `go test` to compile all `Example` functions and execute those with `Output`.

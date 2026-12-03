@@ -1,15 +1,14 @@
 # `go.astrophena.name/base` package guide
 
-The `base` module contains personal building blocks used across Go projects.
-Reuse them when they make the call site smaller and preserve existing behavior.
-Do not force them into code where the standard library is clearer.
+Use packages from `go.astrophena.name/base` when they simplify the code.
+Preserve existing behavior when replacing local code with a package.
+Prefer the standard library where it is clearer.
 
 Before use:
 
 1. Check the version in the target repository's `go.mod`.
-2. Read `go doc go.astrophena.name/base/<package>` or inspect that version's
-   source.
-3. Search nearby code for the repository's established setup and error policy.
+2. Read `go doc go.astrophena.name/base/<package>` or inspect that version's source.
+3. Check how nearby code sets up the package and handles its errors.
 
 ## Common choices
 
@@ -21,7 +20,7 @@ Before use:
 | HTTP server                   | `base/web`         | Use `web.Server` for mux serving, static assets, middleware, CSP, CSRF protection, trusted proxies, debugging, and systemd notification. Use `RespondError`, `RespondJSON`, and `RespondJSONError` so handlers share response policy. |
 | Service lifecycle             | `base/web/service` | Implement `PublicService`, `AdminService`, and/or `cli.App`, then call `service.Run`. Add `StatefulService`, `IsActiveChecker`, or `ShutdownHook` only when the service needs those lifecycle features.                               |
 | Typed HTTP/JSON client        | `base/request`     | Use `request.Make[T]` with `request.Params`. Select `request.Bytes` or `request.IgnoreResponse` for those response shapes. Supply the caller's context and a custom client when transport policy differs.                             |
-| Typed context values          | `base/ctxkey`      | Declare a package-level `ctxkey.Key[T]` with a useful default. Use it for request-scoped values, not as general dependency injection or mutable global state.                                                                         |
+| Typed context values          | `base/ctxkey`      | Declare a package-level `ctxkey.Key[T]` with a default. Use it for request-scoped values, not as general dependency injection or mutable global state.                                                                                |
 | Synchronization               | `base/syncx`       | Use `Protected[T]`, `Lazy[T]`, `Map[K,V]`, or `LimitedWaitGroup` when the type directly matches the concurrency requirement. Prefer an ordinary mutex or `sync.OnceValue` when that is simpler.                                       |
 | systemd integration           | `base/systemd`     | Use `Socket` for named socket activation and `Notify`/`Watchdog` for readiness and watchdog state. Prefer `web.Server` or `web/service` when they already own the lifecycle.                                                          |
 | File replacement with backups | `base/safefile`    | Use `WriteFile` to retain timestamped backups when replacing a file. The destination can briefly be absent during replacement.                                                                                                        |
@@ -30,9 +29,8 @@ Before use:
 
 ## Testing and fixtures
 
-Choose tests using the
-[main skill's testing guidance](../SKILL.md#test-behavior), then reuse these
-helpers where they simplify the test.
+Choose tests using the [main skill's testing guidance](../SKILL.md#test-behavior).
+Reuse these helpers to avoid writing the same test setup locally.
 
 | Need                                        | Package         | Guidance                                                                                                                                                                  |
 | ------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -43,9 +41,11 @@ helpers where they simplify the test.
 
 ### Txtar and golden tests
 
-In repositories using `base`, default to a hand-editable `.txtar` input and a
-same-stem `.golden` result for non-trivial text or filesystem behavior. This
-keeps setup, expected output, and failure diffs reviewable:
+For text or filesystem fixtures, default to a hand-editable `.txtar` input
+and a `.golden` result with the same filename stem.
+Compare the output and side effects under test.
+Exclude unrelated logs and metadata.
+This example checks the complete resulting file tree:
 
 ```go
 var update = flag.Bool("update", false, "update golden files in testdata")
@@ -70,54 +70,49 @@ func TestTransform(t *testing.T) {
 }
 ```
 
-Return rendered output, logs, or another stable byte representation instead of
-`BuildTxtar` when the result is not a filesystem tree. Use `testutil.Run` when a
-fixture does not need golden output, and direct assertions for small scalar
-behavior. Golden data must be deterministic: normalize timestamps, paths,
-ordering, IDs, and secrets before comparison.
+Return the output bytes when the test does not compare a file tree.
+Include logs only when their content is a requirement.
+Use `testutil.Run` when a fixture does not need golden output.
+Use direct assertions for scalar results and short strings.
+Normalize unstable timestamps, paths, ordering, and IDs only when the test does not depend on them.
+Remove secrets from fixtures.
 
-Updating goldens is an explicit review action. Run a focused test with
-`-update`, inspect the `.golden` diff, and then rerun without `-update`; never
-update expected output merely to make a failure disappear.
+To update golden files, run the focused test with `-update`,
+inspect the `.golden` diff, and rerun without `-update`.
+Investigate unexpected differences before updating expected output.
 
 ## Specialized packages
 
-- `base/cli/progressbar` provides a simple non-animated progress display for
-  interactive commands.
-- `base/devtools/deploy/cdc` defines deployd's content-defined chunking
-  contract. Use it only for code participating in that protocol; it is not a
-  general file chunking convenience package.
+- `base/cli/progressbar` provides a non-animated progress display for interactive commands.
+- `base/devtools/deploy/cdc` defines deployd's content-defined chunking contract.
+  Use it only for code participating in that protocol.
 - Packages under `base/devtools` are generally repository tools invoked through
   `go tool`, not libraries for application code.
 
 ## Project conventions around `base`
 
-These are personal defaults for every existing and new project that uses `base`,
-modeled on `go.astrophena.name/tools`. Nearer explicit repository instructions
-still win.
+These defaults follow `go.astrophena.name/tools`.
+Repository instructions take precedence.
 
-- Keep command wiring small, commonly
-  `func main() { cli.Main(cli.AppFunc(run)) }`, and exercise commands through
-  `cli.Run`/`clitest` with an explicit `cli.Env` rather than spawning the
-  binary.
-- Let `service.Run` and `web.Server` own service lifecycle when possible rather
-  than duplicating signal, listener, readiness, and shutdown code.
-- When using `base/web/service`, preserve its documented reverse-proxy boundary:
-  administrative endpoints trust the proxy, while public endpoints remain
-  responsible for their own authentication.
-- Use the context-aware logger already installed by `cli` or the service runner.
-  Preserve request context so attributes and cancellation travel together.
-- Prefer the existing response and request helpers to per-handler JSON and error
-  conventions, but inspect their sentinel errors and trust behavior before
-  changing an authorization boundary.
-- Put a `base/web` sentinel first when adding response detail, for example
-  `fmt.Errorf("%w: token is missing", web.ErrUnauthorized)`. For an internal
-  response that must retain diagnostic text, use
-  `fmt.Errorf("%w: load account: %v", web.ErrInternalServerError, err)` unless
-  the repository deliberately exposes another wrapped cause.
-- Pass explicit `slog.Attr` values to `base/logger`, such as
-  `logger.Info(ctx, "renaming", slog.String("from", old),
-  slog.String("to", next))`.
-- If no package fits naturally, write the small concrete code locally. Add to
-  `base` only after the behavior is useful across real repositories and its API
-  boundary is understood.
+- Keep command wiring small, commonly `func main() { cli.Main(cli.AppFunc(run)) }`.
+  Test commands through `cli.Run`/`clitest` with an explicit `cli.Env`.
+  Spawn the binary only when the process itself is under test.
+- Prefer `service.Run` and `web.Server` for service lifecycle
+  to avoid duplicating signal, listener, readiness, and shutdown code.
+- Preserve `base/web/service`'s reverse-proxy boundary:
+  administrative endpoints trust the proxy;
+  public endpoints handle their own authentication.
+- Use the context-aware logger installed by `cli` or the service runner.
+  Pass request context through calls to preserve attributes and cancellation.
+- Use existing response and request helpers for JSON and error handling.
+  Check their sentinel errors and authorization assumptions before changing access checks.
+- Put a `base/web` sentinel first when adding response detail,
+  for example `fmt.Errorf("%w: token is missing", web.ErrUnauthorized)`.
+  For an internal response that must retain diagnostic text,
+  use `fmt.Errorf("%w: load account: %v", web.ErrInternalServerError, err)`
+  unless the repository exposes another wrapped cause.
+- Pass `slog.Attr` values to `base/logger`,
+  such as `logger.Info(ctx, "renaming", slog.String("from", old), slog.String("to", next))`.
+- Write code locally when no package fits.
+  Add it to `base` after multiple repositories need the same behavior
+  and their call sites show what the API must provide.
