@@ -13,6 +13,11 @@ Preserve local conventions in third-party repositories.
 Read repository instructions and `go.mod` before changing code.
 Use syntax and APIs supported by the module's `go` version.
 
+Use refactoring tools for supported Go refactors.
+Read [gopls-refactor](../gopls-refactor/SKILL.md) for renames, inlining, extraction, and imports,
+and [rf-refactor](../rf-refactor/SKILL.md) for declaration moves and typed rewrites.
+Edit manually only for changes neither tool supports.
+
 ## Communicate simply
 
 Use plain, direct English in replies, documentation, and comments.

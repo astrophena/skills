@@ -1,87 +1,68 @@
 ---
 name: gopls-refactor
-description: Use when making semantic Go refactors where AST and type information are safer than textual replacement.
+description: Use gopls for Go renames, inlining, extraction, and import cleanup.
 ---
 
 # gopls Refactoring
 
-Use `gopls` for refactors that depend on Go syntax or types. For narrow,
-obviously textual edits, Perl, Python, or `sed` may be simpler.
+Use `gopls` for supported refactors instead of rewriting Go source by hand.
+For declaration moves or typed expression rewrites, use [rf-refactor](../rf-refactor/SKILL.md).
+Edit manually only for changes neither tool supports.
 
-Keep the program buildable while refactoring. Work in small steps, inspect the
-diff, format, and run focused tests after each step.
+Check `command -v gopls` once.
+Use the installed binary, or `go run golang.org/x/tools/gopls@latest` if missing.
+Invoke the tool directly.
+Do not install it or add it to the target module.
+
+Read repository instructions and `go.mod`, inspect callers, and check the existing diff.
+Keep the program type-correct as you go.
+Apply straightforward scoped operations, then review the diff.
+Preview broad changes or uncertain targets with `-diff` before writing them.
 
 ## Rename
 
-Prefer `gopls rename` for symbols:
+Write the rename with `-write`:
 
 ```sh
-gopls rename path/file.go:line:column NewName
+$ gopls rename -write path/file.go:12:6 NewName
 ```
 
-or with a zero-based byte offset:
-
-```sh
-gopls rename path/file.go:#123 NewName
-```
-
-Use semantic rename instead of global text replacement when references may be
-ambiguous. It checks type information, including shadowing and interface
-satisfaction.
-
-Renames can still affect behavior that Go's type system cannot see, such as
-reflection, templates, or string-based names. Review and test the result.
+Lines and columns start at 1; columns count UTF-8 bytes.
+A zero-based byte offset such as `path/file.go:#123` also works.
+Use `-diff` instead of `-write` for a preview.
 
 ## Code actions
 
-`gopls` exposes inline, extract, rewrite, and organize-imports refactors as code
-actions.
-
-Preview a refactor first:
+List actions when the selection or action kind is uncertain, then apply the chosen action:
 
 ```sh
-gopls codeaction -exec -kind=refactor.inline.call -diff path/file.go:#123-#456
+$ gopls codeaction -kind=refactor.inline.call path/file.go:#123
+$ gopls codeaction -exec -kind=refactor.inline.call -write path/file.go:#123
 ```
 
-Apply it with `-write`:
+`-exec` runs the first matching action.
+Use a specific `-kind` and add a `-title` regular expression if several actions match.
+For a preview, replace `-write` with `-diff` while keeping `-exec`.
+Use a range such as `path/file.go:#123-#456` for a selection.
 
-```sh
-gopls codeaction -exec -kind=refactor.inline.call -write path/file.go:#123-#456
-```
+| Change                                  | Kind                                                                                |
+| --------------------------------------- | ----------------------------------------------------------------------------------- |
+| Inline a call or variable               | `refactor.inline.call`, `refactor.inline.variable`                                  |
+| Extract a function, method, or variable | `refactor.extract.function`, `refactor.extract.method`, `refactor.extract.variable` |
+| Remove an unused parameter              | `refactor.rewrite.removeUnusedParam`                                                |
+| Organize imports                        | `source.organizeImports`                                                            |
 
-Useful kinds include:
+Use `gopls help <command>` for unfamiliar flags or kinds.
+Follow the installed version.
 
-- `refactor.inline.call`
-- `refactor.inline.variable`
-- `refactor.extract.function`
-- `refactor.extract.method`
-- `refactor.extract.variable`
-- `refactor.extract.toNewFile`
-- `refactor.rewrite.removeUnusedParam`
-- `source.organizeImports`
+## Review and check
 
-Prefer Rename and Inline over Extract when possible. Extract is less rigorous,
-and Extract/Inline may lose or move comments. Always inspect their diffs.
+Review moved or lost comments, especially after extraction or inlining.
+Use `rg` to check references outside Go code, including templates and string-based lookups.
+Check reflection and interface method names as well.
+Change generators and regenerate their output instead of editing generated Go files.
+Check relevant build tags and platforms.
 
-Do not refactor generated files.
-
-## Verify
-
-After a refactor:
-
-```sh
-gofmt -w <changed files>
-go test <affected packages>
-```
-
-Use `rg` to check that obsolete names or references are gone.
-
-The `gopls` command-line interface is experimental. If a command or flag differs
-from this skill, run:
-
-```sh
-gopls help
-gopls help <command>
-```
-
-and follow the installed version.
+After a coherent batch, inspect the diff, run `gofmt` on changed Go files,
+and run affected-package tests.
+Run required repository checks before handing back the change.
