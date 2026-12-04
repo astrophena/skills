@@ -23,21 +23,19 @@ Guard shell actions with `creates` or `only_if` so repeated applies skip complet
 `shell.output` runs during evaluation;
 use it only for read-only probes.
 
-Keep consent beside the actions it protects:
+Keep news checks beside the actions they protect:
 
 ```python
 def setup_packages():
+    news.require("https://archlinux.org/feeds/news/", name="Arch Linux")
     pkg.configure("pacman")
-    consent.require(
-        "Have you read https://archlinux.org/news/ and want to update packages?"
-    )
     pkg.update()
     pkg.install(PACKAGES)
 
 task(id="setup_packages", name="Install packages", run=setup_packages)
 ```
 
-Preserve `consent.require(...)` calls unless the user asks to change the policy.
+Preserve `news.require(...)` calls unless the user asks to change the policy.
 Do not suppress warnings or discard dirty Git checkouts.
 
 ## Plan and apply
